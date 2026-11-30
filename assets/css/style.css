@@ -32,6 +32,24 @@ figcaption { font-size: 0.85em; color: #666; line-height: 1.5; text-align: cente
 /* ---------- Page-specific (scoped by <body class="...">) ---------- */
 .home h1 { margin-bottom: 0.2em; }
 
+/* A descending jump profile beneath the word; text stays selectable. */
+.home .shock-word {
+  position: relative;
+  display: inline-block;
+  color: #9b382b;
+  font-weight: bold;
+}
+.home .shock-word::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.28em;
+  height: 0.55em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 2H46V10H99' fill='none' stroke='%239b382b' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
 .papers h2 { font-size: 1em; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2em; margin-bottom: 0.8em; color: #444; }
 
 .papers ol, .talks ol { padding-left: 1.4em; }
