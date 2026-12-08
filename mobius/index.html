@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Möbius playground · scalar conservation laws on a twisted circle</title>
+<meta name="description" content="Non-uniqueness for scalar conservation laws on the Möbius circle: compare absorbing and transparent seam rules for u_t + (g(θ)u²)_θ = 0 with exact front tracking, computed in your browser.">
+<meta property="og:title" content="Möbius playground">
+<meta property="og:description" content="Two entropy-admissible continuations of the same initial data on a twisted circle, computed by front tracking in your browser.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],ignoredClasses:['nomath']})"></script>
+<style>
+/* Port of the Streamlit Möbius playground (Twisted Circle repository, playground/).
+   Flat neutral off-white page, white plot panels; grayscale meaning (black = −∞, white = +∞) needs a light page. */
+:root{--bg:#F7F7F5;--ink:#202629;--mute:#536171;--line:#e2e8f0;--edge:#cbd5e1;--panel:#fff;--side:#efefec;--orange:#d55e00;--teal:#00897b;--blue:#315c78}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:1500px;margin:0 auto;padding:40px clamp(16px,3vw,40px) 60px}
+.kicker{font-size:13px;letter-spacing:.04em;color:var(--mute);margin:0 0 10px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.08;letter-spacing:-.035em;font-weight:650;margin:0 0 18px;max-width:1050px}
+h2{font-size:28px;letter-spacing:-.02em;font-weight:650;margin:40px 0 10px}
+h3{font-size:21px;letter-spacing:-.02em;font-weight:650;margin:28px 0 8px}
+p{margin:0 0 12px}
+.prose{max-width:900px}
+.katex-display{overflow-x:auto;overflow-y:hidden;margin:10px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;max-width:1000px;margin:6px 0 10px}
+.caption{font-size:14px;color:var(--mute)}
+.lead{font-weight:650}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+/* app */
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:start;margin-top:30px}
+aside{background:var(--side);border-radius:10px;padding:18px 18px 22px;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;font-size:15px}
+aside h2{font-size:19px;margin:0 0 12px}
+aside h2+.f{margin-top:0}
+.f{margin:12px 0}
+.f>label,.f>.lab{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+select,input[type=number],button{font:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--edge);border-radius:7px;padding:7px 11px;min-height:38px}
+select{appearance:none;padding-right:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' fill='none' stroke='%23536171' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;cursor:pointer}
+aside select,aside input[type=number]{width:100%}
+button{cursor:pointer}
+button:hover,select:hover{border-color:var(--ink)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600;width:100%}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+input[type=range]{accent-color:var(--orange);width:100%}
+.radio label,.check label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:3px 0;cursor:pointer}
+.radio input,.check input{accent-color:var(--orange);width:16px;height:16px;margin:0}
+details.res summary{cursor:pointer;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.boxrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.err{color:#a32020;font-size:14px}
+.player h2{margin-top:0}
+.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;position:sticky;top:0;background:var(--bg);z-index:3}
+.controls .scrub{flex:1;min-width:140px}
+.controls output{font-variant-numeric:tabular-nums;min-width:90px}
+.controls label{font-size:15px;display:flex;gap:6px;align-items:center}
+#play{min-width:78px}
+.player{container-type:inline-size}
+.panels{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:20px}
+.panel{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.panel h3{margin:14px 16px 6px;font-size:18px}
+.diag{margin:0 16px;font-size:13px;line-height:1.7;min-height:66px;font-variant-numeric:tabular-nums}
+.panel canvas{display:block;width:100%}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--edge);border-radius:6px;padding:4px 8px;font-size:12.5px;line-height:1.4;font-variant-numeric:tabular-nums;display:none;z-index:4;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.switcher{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0}
+.help{font-size:13px;color:var(--mute);margin:10px 0}
+.after{display:grid;grid-template-columns:2fr 1fr;gap:24px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.after .right{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.busy{font-size:14px;color:var(--mute);min-height:20px}
+details.more{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin-top:22px;max-width:1000px}
+details.more summary{cursor:pointer;font-weight:600}
+footer{margin-top:40px;font-size:14px;color:var(--mute)}
+@media (max-width:980px){.app{grid-template-columns:1fr}aside{position:static;max-height:none}}
+@container (max-width:900px){.panels{grid-template-columns:1fr}}
+@media (max-width:640px){.wrap{padding:28px 14px 40px}.two,.after{grid-template-columns:1fr}.controls .scrub{flex-basis:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="kicker">CONSERVATION LAWS / AN INTERACTIVE RESEARCH EXPOSITION — by <a href="/">Parasuram Venkatesh</a></p>
+<h1>Non-uniqueness for scalar conservation laws</h1>
+<div class="prose">
+<p>Consider the scalar conservation law</p>
+$$u_t+(xu^2)_x=0,\qquad x\in\mathbb R,\quad t>0.$$
+<p>The flux is <b>convex</b> for $x>0$, <b>concave</b> for $x<0$, and <b>degenerate</b> at the origin.
+The initial-value problem prescribes $u(x,0)=u_0(x)$ and asks for its evolution $u(x,t)$ for $t>0$.</p>
+</div>
+<div class="two">
+  <div><p class="lead">Non-uniqueness</p><p>One initial-value problem can admit infinitely many solutions satisfying the finite Kružkov entropy inequalities, even from bounded initial data.</p></div>
+  <div><p class="lead">Non-existence</p><p>Some locally integrable initial data admit no locally integrable weak solution near the origin.</p></div>
+</div>
+<div class="prose">
+<p>Ghoshal, Sylla &amp; Venkatesh (2026), <a href="https://arxiv.org/abs/2601.08771">Failure of uniqueness for scalar conservation laws</a>.</p>
+<p class="caption">Entropy convention: for every finite constant $k$,
+$$\partial_t|u-k|+\partial_x\!\left[\mathrm{sgn}(u-k)\,x(u^2-k^2)\right]+\mathrm{sgn}(u-k)k^2\le0,$$
+in distributions on $\mathbb R\times(0,\infty)$.</p>
+<p class="lead">These phenomena also occur on a compact domain. We demonstrate their Möbius-circle extension below.</p>
+$$u_t+(g(\theta)u^2)_\theta=0,\qquad g(\theta)=2\sin(\theta/2)$$
+$$u(\theta+2\pi,t)=-u(\theta,t)$$
+</div>
+
+<div class="app">
+<aside aria-label="Controls">
+  <h2>Initial-value problem</h2>
+  <div class="f"><label for="preset">Initial datum</label>
+    <select id="preset"><option value="smooth">Smooth · u₀ = A sin(θ/2)</option><option value="positive box">Positive box in v</option><option value="negative box">Negative box in v</option></select></div>
+  <div class="f"><label for="amp">Amplitude A</label><input id="amp" type="number" min="0.1" max="3" step="0.1" value="1"></div>
+  <div class="f" id="boxf" hidden><span class="lab">Box support · fraction of ℓ</span>
+    <div class="boxrow"><label>start <input id="b0" type="number" min="0" max="1" step="0.025" value="0.5"></label><label>end <input id="b1" type="number" min="0" max="1" step="0.025" value="0.875"></label></div>
+    <p class="caption" style="margin-top:6px">The start and end of the nonzero box in Burgers space $y$, as fractions of its total length $\ell$. For example, 0.20–0.60 gives $v_0=+A$ (positive box) or $-A$ (negative box) on $0.20\ell \le y < 0.60\ell$, and zero outside. Press <b>Run / reset</b> to apply.</p></div>
+  <div class="f"><label for="pol0">Initial seam rule</label><select id="pol0"><option>absorbing</option><option>transparent</option></select></div>
+  <div class="f"><label for="tf">Final time</label><input id="tf" type="number" min="0.1" max="30" step="0.5" value="10"></div>
+  <details class="res"><summary>Numerical resolution</summary>
+    <div class="f"><label for="cells">Initial spatial cells</label><select id="cells"><option>32</option><option>64</option><option>128</option><option selected>256</option><option>512</option></select></div>
+    <div class="f"><label for="dv">Flux-state spacing Δv</label><select id="dv"><option>0.005</option><option>0.01</option><option selected>0.02</option><option>0.05</option><option>0.1</option></select></div>
+    <div class="f"><label for="frames">Playback frames</label><select id="frames"><option>61</option><option selected>121</option><option>181</option><option>241</option><option>301</option></select></div>
+  </details>
+  <div class="f"><button class="primary" id="run">Run / reset</button></div>
+  <div class="err" id="err" role="alert"></div>
+  <hr style="margin:20px 0">
+  <h2>View</h2>
+  <div class="f radio"><span class="lab">Experiment</span>
+    <label><input type="radio" name="exp" value="compare" checked>Compare absorbing / transparent</label>
+    <label><input type="radio" name="exp" value="single">Single trajectory with switches</label></div>
+  <div class="f radio"><span class="lab">Coordinates</span>
+    <label><input type="radio" name="chart" value="centred" checked>Seam-centred · (−π, π)</label>
+    <label><input type="radio" name="chart" value="frame">Frame · (0, 2π)</label></div>
+  <div class="f check"><label><input type="checkbox" id="flux">Show actual flux g u²</label></div>
+  <div class="f"><label for="scale">Grayscale scale U*</label><select id="scale"><option>0.1</option><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option><option>10</option></select></div>
+  <div class="f check"><label><input type="checkbox" id="fronts" checked>Overlay front trajectories</label></div>
+  <p class="caption">−∞ = black · 0 = light gray · +∞ = white. The scale stays fixed during playback.</p>
+</aside>
+
+<section class="player">
+  <h2 id="ptitle">Genuinely underdetermined entropic evolution</h2>
+  <p id="colnote"></p>
+  <p class="caption">The seam-centred chart changes signs across the twist. Scales stay fixed during playback; comparison panels use identical initial data, resolution, and observation times.</p>
+  <div class="controls">
+    <button id="play">Play</button><button id="rewind">Rewind</button>
+    <input class="scrub" id="scrub" type="range" min="0" max="120" value="0" step="1" aria-label="Playback frame">
+    <output id="tnow">t = 0.0000</output>
+    <label>Speed <select id="speed" aria-label="Playback speed"><option value="600">Slow</option><option value="250" selected>Normal</option><option value="100">Fast</option></select></label>
+  </div>
+  <div class="busy" id="busy"></div>
+  <div class="panels" id="panels"></div>
+  <div class="switcher" id="switcher" hidden><span>Change the seam at the selected time</span>
+    <select id="newpol" aria-label="New rule"><option>absorbing</option><option>transparent</option></select><button id="apply">Apply at this time</button></div>
+  <p class="help">Shared time and fixed colour scales. Drag the slider to scrub; hover a plot to read values. Thick horizontal orange lines mark time; triangles mark one-sided limits. Thin orange curves are tracked fronts: moving jumps between piecewise-constant states, including the small jumps approximating rarefaction fans.</p>
+  <div class="after">
+    <div id="sched"></div>
+    <div class="right"><button id="clear" hidden>Clear switches</button><button id="download">Download run settings</button></div>
+  </div>
+</section>
+</div>
+
+<hr>
+<div class="prose">
+<h2>From the line to the Möbius circle</h2>
+<h3>The phenomenon on the line</h3>
+<p>For the line equation, the singular profile $u=\mathrm{sgn}(x)|x|^{-1/2}$ satisfies the finite Kružkov inequalities as equalities. Gluing this profile to zero behind the Rankine–Hugoniot curve $x=t^2/4$ underlies the construction of infinitely many entropy solutions of a single Cauchy problem, including a construction from bounded initial data. This is the non-uniqueness mechanism.</p>
+$$u_0(x)=-x^{-1/2}\mathbf{1}_{\{x>0\}}$$
+<p>This different, locally integrable datum gives the non-existence result: there is no locally integrable weak solution near the origin. Both results are from <a href="https://arxiv.org/abs/2601.08771">Ghoshal, Sylla &amp; Venkatesh (2026)</a>. The simulations above illustrate the compact extension, not the equation on the line.</p>
+<h3>Squaring erases the sign so we twist the geometry</h3>
+<p>A section of the Möbius line bundle returns with the opposite sign after one circuit. Its square, however, returns unchanged:</p>
+$$u(\theta+2\pi)=-u(\theta),\qquad (-u)^2=u^2.$$
+<p><b>Squaring erases the sign of the unknown; the geometric flux coefficient must carry the twist.</b> For the flux to transform consistently with the unknown, its coefficient must be antiperiodic:</p>
+$$g(\theta+2\pi)=-g(\theta).$$
+<p>This is a geometric flux coefficient, not literally a Riemannian metric component. A continuous coefficient with this sign reversal must vanish somewhere. The model $g(\theta)=2\sin(\theta/2)$ realizes the convex–concave transition at a single degenerate seam on the twisted circle.</p>
+<h3>A finite level behind an unbounded solution</h3>
+<p>Inside the frame $0<\theta<2\pi$, the coefficient is positive. A change of coordinate and unknown turns the interior equation into Burgers’ equation:</p>
+$$y=\int_0^\theta g(s)^{-1/2}\,ds,\qquad v=u\sqrt g$$
+$$v_t+(v^2)_y=0,\qquad 0<y<\ell.$$
+<p>These formulas apply in the positive-coefficient frame. The plots reconstruct $u=v/\sqrt g$: a nonzero finite trace of $v$ produces an unbounded $u$ as $g$ vanishes. The grayscale and the solution-profile height use the same arctangent compactification, so infinity has a fixed visual endpoint rather than an arbitrary clipping threshold.</p>
+<h3>What the comparison establishes</h3>
+$$a=v(\ell-,t),\qquad b=v(0+,t).$$
+<p>In the manuscript’s class with bounded $v$ and strong one-sided seam traces, the finite Kružkov inequalities reduce at the seam to <b>$b\le a$</b>. The weak conservation law instead requires <b>$a=b=0$</b>. The interior Burgers equation and the prescribed initial trace are also required; a seam inequality alone is not the full solution definition.</p>
+<p><b>Absorbing</b> sends no new nonzero state out of the seam. <b>Transparent</b> evolves through it as an ordinary periodic Burgers point. For the nonnegative data used in the non-uniqueness construction, both satisfy the entropy seam inequality, yet produce different continuations after the wave reaches the seam. Neither rule automatically supplies a weak solution of the twisted conservation law: nonzero seam traces violate its weak condition. Conservation of frame mass in a transparent run does not remove this defect.</p>
+</div>
+<details class="more"><summary>Numerical details and reading the plots</summary>
+$$G(u)=\frac12+\frac1\pi\arctan(u/U_*)$$
+<p>In the positive frame, the signed level is $v$ and the actual flux is $v^2$. In the seam-centred chart, the translated half changes sign for $u$, the signed level, and the actual flux. Frame mass is measured in the original frame in both views.</p>
+<p>Heatmaps sample between seam endpoints; triangles show separate one-sided limits. The fixed grayscale endpoints represent infinities; finite values approach them continuously. The view controls change the grayscale scale without changing the computed solution.</p>
+<p>The solver is event-driven front tracking of a polygonal approximation to $v^2$ in Burgers coordinates, run in your browser. It is a JavaScript port of the playground in the Twisted Circle repository and reproduces its sampled fields, seam traces and interaction counts. This is numerical illustration, not a proof or a new solver for the continuum equation.</p>
+<p class="caption" id="events"></p>
+</details>
+<footer><a href="/codes.html">← Codes</a> · <a href="/">parasuramv.github.io</a></footer>
+</div>
+
+<script src="sim.js"></script>
+<script>
+{
+const S = MobiusSim, TWO_PI = S.TWO_PI, ELL = S.ELL, PI = Math.PI;
+const $ = id => document.getElementById(id);
+const ORANGE = '#d55e00', TEAL = '#00897b', BLUE = '#315c78', INK = '#1e2933', MUTE = '#536171', GRID = '#e9edf1';
+const TICK_POS = [0, 0.125, 0.25, 0.5, 0.75, 0.875, 1];
+
+// ---- colour and number conventions (display.py)
+const grayscale = (u, s) => 0.5 + Math.atan(u / s) / PI;           // atan(±∞) = ±π/2: exact endpoints
+const inverseGray = (G, s) => G === 0 ? -Infinity : G === 1 ? Infinity : s * Math.tan(PI * (G - 0.5));
+const grayRGB = G => { const c = G <= 0.5 ? 340 * G : 170 + 170 * (G - 0.5); const k = Math.round(Math.max(0, Math.min(255, c))); return [k, k, k]; };
+const RDBU = [[5,48,97],[33,102,172],[67,147,195],[146,197,222],[209,229,240],[247,247,247],[253,219,199],[244,165,130],[214,96,77],[178,24,43],[103,0,31]];
+function rdbu(z) { z = Math.max(0, Math.min(1, z)) * 10; const i = Math.min(9, Math.floor(z)), f = z - i; return RDBU[i].map((v, k) => Math.round(v + (RDBU[i + 1][k] - v) * f)); }
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function num(v) {                                                  // Python f"{v:.4g}"
+  if (Number.isNaN(v)) return 'undefined';
+  if (v === Infinity) return '+∞';
+  if (v === -Infinity) return '−∞';
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(Number(v.toPrecision(4)))));
+  let s = e < -4 || e >= 4 ? v.toExponential(3).replace(/\.?0+e/, 'e').replace(/e([+-])(\d)$/, 'e$10$2') : v.toPrecision(4);
+  if (!s.includes('e') && s.includes('.')) s = s.replace(/\.?0+$/, '');
+  return s.replace(/^-/, '−');
+}
+const physU = (th, v) => (th === 0 || th === TWO_PI) ? (v === 0 ? 0 : v > 0 ? Infinity : -Infinity) : v / Math.sqrt(S.g(th));
+// Drawing-grade inverse Burgers coordinate for front paths (exact Theta is used for profiles).
+const NT = 8192, THT = new Float64Array(NT + 1); for (let i = 0; i <= NT; i++) THT[i] = S.Theta(i * ELL / NT);
+const thetaFast = y => { const s = Math.min(NT, Math.max(0, y / ELL * NT)), i = Math.min(NT - 1, Math.floor(s)); return THT[i] + (s - i) * (THT[i + 1] - THT[i]); };
+
+// ---- state
+const state = { config: { ...S.DEFAULTS }, schedule: [[0, 'absorbing']], frame: 0, playing: false, timer: null };
+const view = () => ({ comparison: document.querySelector('input[name=exp]:checked').value === 'compare',
+  centred: document.querySelector('input[name=chart]:checked').value === 'centred',
+  flux: $('flux').checked, scale: +$('scale').value, fronts: $('fronts').checked });
+const cache = new Map();
+function compute(config, schedule) {
+  const key = JSON.stringify([config, schedule]);
+  if (cache.has(key)) { const r = cache.get(key); cache.delete(key); cache.set(key, r); return r; }
+  const r = S.simulate(config, schedule); cache.set(key, r);
+  while (cache.size > 6) cache.delete(cache.keys().next().value);
+  return r;
+}
+let results = [], labels = [], panels = [], times = [];
+
+// ---- chart helpers
+const chartOf = (th, centred) => centred && th >= PI ? [th - TWO_PI, -1] : [th, 1];
+function seamValues(r, f, centred) {
+  const [a, b] = r.traces[f], v = centred ? [-a, b] : [b, a];
+  let u = v.map(z => z === 0 ? 0 : z > 0 ? Infinity : -Infinity);
+  if (r.times[f] === 0 && r.config.preset === 'smooth') u = [0, 0];
+  const flux = centred ? [-a * a, b * b] : [b * b, a * a];
+  return { v, u, flux };
+}
+function profilePoints(r, f) {                                     // cached exact profile in θ
+  const p = r.profiles[f]; if (p.pts) return p.pts;
+  const halves = [[], []];                                          // [θ, v] runs for θ ≤ π and θ ≥ π
+  for (let k = 0; k < p.vs.length; k++) {
+    const lo = p.ys[2 * k], hi = p.ys[2 * k + 1], n = Math.max(4, Math.floor(80 * (hi - lo) / ELL)), h = lo < ELL / 2 ? 0 : 1;
+    for (let j = 0; j < n; j++) { const fr = (1 - Math.cos(PI * j / (n - 1))) / 2; halves[h].push([S.Theta(lo + (hi - lo) * fr), p.vs[k]]); }
+  }
+  return (p.pts = halves);
+}
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || 10 * mag;
+  const out = []; for (let t = Math.ceil(lo / st - 1e-9) * st; t <= hi + 1e-9 * span; t += st) out.push(Math.abs(t) < 1e-12 * st ? 0 : t);
+  return out;
+}
+
+// ---- panel geometry: 2×2 like the Plotly subplots (heatmaps above, profiles below)
+function geom(W) {
+  if (W < 560) {                                                   // phone: one column, A, C, B, D
+    const ml = 48, cb = 58, pw = W - ml - cb, hh = Math.round(Math.min(360, pw * 0.95)), ph = Math.round(hh * 0.5);
+    const A = { x: ml, y: 26, w: pw, h: hh }, C = { x: ml, y: A.y + hh + 30, w: pw, h: ph };
+    const B = { x: ml, y: C.y + ph + 70, w: pw, h: hh }, D = { x: ml, y: B.y + hh + 30, w: pw, h: ph };
+    return { W, H: D.y + ph + 40, pw, A, B, C, D };
+  }
+  const H = Math.round(Math.max(470, Math.min(690, W * 0.95)));
+  const ml = 48, ml2 = 50, cb = 58, pw = Math.max(60, (W - ml - ml2 - 2 * cb) / 2);
+  const top = 26, gap = 46, bottom = 40, rows = H - top - gap - bottom, hh = Math.round(rows * 0.68), ph = rows - hh;
+  const x1 = ml, x2 = ml + pw + cb + ml2;
+  return { W, H, pw, A: { x: x1, y: top, w: pw, h: hh }, B: { x: x2, y: top, w: pw, h: hh },
+           C: { x: x1, y: top + hh + gap, w: pw, h: ph }, D: { x: x2, y: top + hh + gap, w: pw, h: ph } };
+}
+
+// ---- build panels
+function buildPanels() {
+  const box = $('panels'); box.innerHTML = ''; box.style.setProperty('--n', results.length);
+  panels = results.map((r, i) => {
+    const sec = document.createElement('section'); sec.className = 'panel';
+    sec.innerHTML = `<h3 class="nomath"></h3><div class="diag"></div><canvas></canvas><div class="tip"></div>`;
+    sec.querySelector('h3').textContent = labels[i];
+    box.appendChild(sec);
+    const P = { r, sec, cv: sec.querySelector('canvas'), diag: sec.querySelector('.diag'), tip: sec.querySelector('.tip'), stat: null };
+    P.cv.addEventListener('mousemove', e => hover(P, e)); P.cv.addEventListener('mouseleave', () => P.tip.style.display = 'none');
+    return P;
+  });
+  layoutAll();
+}
+function layoutAll() { for (const P of panels) layoutPanel(P); paint(); }
+function layoutPanel(P) {
+  const W = P.cv.getBoundingClientRect().width || P.sec.clientWidth; if (!W) return;
+  const G = geom(W), D = Math.min(2, devicePixelRatio || 1);
+  P.G = G; P.D = D; P.cv.width = Math.round(W * D); P.cv.height = Math.round(G.H * D); P.cv.style.height = G.H + 'px';
+  P.stat = drawStatic(P);
+}
+function common() {
+  const v = view(); let bound = Math.max(0.01, ...results.map(r => r.bound));
+  return { ...v, B: v.flux ? bound * bound : bound, xr: v.centred ? [-PI, PI] : [0, TWO_PI], T: results[0].config.final_time };
+}
+
+function drawStatic(P) {
+  const { r, G, D } = P, C = common(), o = document.createElement('canvas');
+  o.width = P.cv.width; o.height = P.cv.height;
+  const c = o.getContext('2d'); c.setTransform(D, 0, 0, D, 0, 0);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, G.W, G.H);
+  const X = (R, x) => R.x + (x - C.xr[0]) / (C.xr[1] - C.xr[0]) * R.w, Tt = (R, t) => R.y + R.h - t / C.T * R.h;
+  // heatmaps: one image column per sample pixel, rows mapped to the nearest observation time
+  const Pn = r.config.pixels, rows = Math.max(2, Math.round(G.A.h * D)), order = [], sgn = [], inv = [];
+  for (let k = 0; k < Pn; k++) { const i = C.centred ? (k + Pn / 2) % Pn : k; order.push(i); sgn.push(chartOf(r.theta[i], C.centred)[1]); inv.push(1 / Math.sqrt(S.g(r.theta[i]))); }
+  const rowFrame = new Int32Array(rows);
+  for (let j = 0; j < rows; j++) { const t = C.T * (1 - (j + 0.5) / rows); rowFrame[j] = nearest(r.times, t); }
+  for (const [R, kind] of [[G.A, 'level'], [G.B, 'u']]) {
+    const img = new ImageData(Pn, rows);
+    for (let j = 0; j < rows; j++) { const f = rowFrame[j];
+      for (let k = 0; k < Pn; k++) { const i = order[k], v = r.v[f * Pn + i], s = sgn[k];
+        const col = kind === 'u' ? grayRGB(grayscale(v * inv[k] * s, C.scale)) : rdbu(((C.flux ? v * v : v) * s / C.B + 1) / 2);
+        const q = 4 * (j * Pn + k); img.data[q] = col[0]; img.data[q + 1] = col[1]; img.data[q + 2] = col[2]; img.data[q + 3] = 255; } }
+    const t = document.createElement('canvas'); t.width = Pn; t.height = rows; t.getContext('2d').putImageData(img, 0, 0);
+    c.imageSmoothingEnabled = false; c.drawImage(t, R.x, R.y, R.w, R.h);
+  }
+  // titles
+  c.fillStyle = INK; c.font = '600 14px system-ui,sans-serif'; c.textAlign = 'center';
+  c.fillText(C.flux ? 'Flux g u²' : 'Signed level v', G.A.x + G.A.w / 2, G.A.y - 9);
+  c.fillText('Solution u · fixed grayscale', G.B.x + G.B.w / 2, G.B.y - 9);
+  // front trajectories
+  if (C.fronts) for (const R of [G.A, G.B]) {
+    c.save(); clip(c, R); c.strokeStyle = ORANGE; c.lineWidth = 0.6; c.beginPath();
+    const s = r.segments;
+    for (let k = 0; k < s.length; k += 4) {
+      const y0 = s[k], t0 = s[k + 1], y1 = s[k + 2], t1 = s[k + 3], cuts = [0, 1];
+      if (C.centred && Math.min(y0, y1) < ELL / 2 && ELL / 2 < Math.max(y0, y1)) cuts.splice(1, 0, (ELL / 2 - y0) / (y1 - y0));
+      for (let m = 0; m + 1 < cuts.length; m++) {
+        const a = cuts[m], b = cuts[m + 1], shift = C.centred && y0 + (a + b) / 2 * (y1 - y0) >= ELL / 2 ? -TWO_PI : 0;
+        for (let q = 0; q < 5; q++) { const u = a + (b - a) * q / 4, x = X(R, thetaFast(y0 + u * (y1 - y0)) + shift), tt = Tt(R, t0 + u * (t1 - t0)); q ? c.lineTo(x, tt) : c.moveTo(x, tt); }
+      }
+    }
+    c.stroke(); c.restore();
+  }
+  // one-sided seam limits at every observation time
+  const seamX = C.centred ? [0, 0] : [0, TWO_PI];
+  for (const [R, col] of [[G.A, 0], [G.B, 1]]) {
+    for (let f = 0; f < r.times.length; f++) {
+      const sv = seamValues(r, f, C.centred), vals = col ? sv.u : (C.flux ? sv.flux : sv.v);
+      for (let j = 0; j < 2; j++) {
+        const z = vals[j], fill = col ? grayRGB(grayscale(z, C.scale)) : rdbu((z / C.B + 1) / 2);
+        tri(c, X(R, seamX[j]) + (j ? 3 : -3), Tt(R, r.times[f]), 3, j ? 1 : -1, rgb(fill), ORANGE, 0.4);
+      }
+    }
+  }
+  // scheduled switches and seam lines
+  for (const R of [G.A, G.B]) {
+    c.save(); c.setLineDash([2, 3]); c.lineWidth = 1.2; c.strokeStyle = TEAL;
+    for (const [t] of r.schedule.slice(1)) { c.beginPath(); c.moveTo(R.x, Tt(R, t)); c.lineTo(R.x + R.w, Tt(R, t)); c.stroke(); }
+    c.restore();
+  }
+  for (const R of [G.A, G.B, G.C, G.D]) {
+    c.save(); c.setLineDash([2, 3]); c.lineWidth = 1; c.strokeStyle = ORANGE;
+    for (const x of C.centred ? [0] : [0, TWO_PI]) { const px = Math.min(R.x + R.w - 0.5, Math.max(R.x + 0.5, X(R, x))); c.beginPath(); c.moveTo(px, R.y); c.lineTo(px, R.y + R.h); c.stroke(); }
+    c.restore();
+  }
+  // axes
+  const xt = C.centred ? [[-PI, '−π'], [-PI / 2, '−π/2'], [0, '0'], [PI / 2, 'π/2'], [PI, 'π']] : [[0, '0'], [PI / 2, 'π/2'], [PI, 'π'], [3 * PI / 2, '3π/2'], [TWO_PI, '2π']];
+  c.font = '12px system-ui,sans-serif'; c.fillStyle = MUTE;
+  for (const R of [G.A, G.B, G.C, G.D]) {
+    c.strokeStyle = '#c9d2dc'; c.lineWidth = 1; c.strokeRect(R.x + 0.5, R.y + 0.5, R.w - 1, R.h - 1);
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    for (const [x, s] of xt) c.fillText(s, X(R, x), R.y + R.h + 4);
+  }
+  c.fillStyle = MUTE; c.font = '12.5px system-ui,sans-serif';
+  for (const R of [G.C, G.D]) c.fillText(C.centred ? 'space · x' : 'space · θ', R.x + R.w / 2, R.y + R.h + 20);
+  c.textAlign = 'right'; c.textBaseline = 'middle'; c.font = '12px system-ui,sans-serif';
+  for (const t of niceTicks(0, C.T, 5)) c.fillText(fmtTick(t), G.A.x - 5, Tt(G.A, t));
+  c.save(); c.translate(13, G.A.y + G.A.h / 2); c.rotate(-PI / 2); c.textAlign = 'center'; c.fillText('time', 0, 0); c.restore();
+  // profile grids and y ticks
+  const levY = (R, z) => R.y + R.h / 2 - z / (1.08 * C.B) * R.h / 2, gY = (R, z) => R.y + R.h - (z + 0.04) / 1.08 * R.h;
+  for (const z of niceTicks(-1.08 * C.B, 1.08 * C.B, 4)) gridY(c, G.C, levY(G.C, z), fmtTick(z));
+  const lab = TICK_POS.map(p => num(inverseGray(p, C.scale)));
+  TICK_POS.forEach((p, k) => { if (k === 1 || k === 5) { if (G.D.h < 150) return; } gridY(c, G.D, gY(G.D, p), lab[k]); });
+  // colour bars
+  colourBar(c, G.A, z => rgb(rdbu(z)), niceTicks(-C.B, C.B, 4).map(z => [(z / C.B + 1) / 2, fmtTick(z)]));
+  colourBar(c, G.B, z => rgb(grayRGB(z)), TICK_POS.map((p, k) => [p, lab[k]]));
+  return o;
+}
+function gridY(c, R, y, label) {
+  c.save(); c.strokeStyle = GRID; c.lineWidth = 1; c.beginPath(); c.moveTo(R.x + 1, Math.round(y) + 0.5); c.lineTo(R.x + R.w - 1, Math.round(y) + 0.5); c.stroke(); c.restore();
+  c.fillStyle = MUTE; c.textAlign = 'right'; c.textBaseline = 'middle'; c.font = '12px system-ui,sans-serif'; c.fillText(label, R.x - 5, y);
+}
+function colourBar(c, R, colour, ticks) {
+  const x = R.x + R.w + 8, w = 10, y0 = R.y + 0.08 * R.h, h = 0.84 * R.h;
+  for (let j = 0; j < h; j++) { c.fillStyle = colour(1 - j / h); c.fillRect(x, y0 + j, w, 1.2); }
+  c.strokeStyle = '#c9d2dc'; c.strokeRect(x + 0.5, y0 + 0.5, w - 1, h - 1);
+  c.fillStyle = MUTE; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '11.5px system-ui,sans-serif';
+  for (const [z, s] of ticks) c.fillText(s, x + w + 4, y0 + (1 - z) * h);
+}
+const fmtTick = t => num(Number(t.toPrecision(10)));
+function clip(c, R) { c.beginPath(); c.rect(R.x, R.y, R.w, R.h); c.clip(); }
+function tri(c, x, y, s, dir, fill, stroke, lw) {
+  c.beginPath(); c.moveTo(x + dir * s, y); c.lineTo(x - dir * s, y - s); c.lineTo(x - dir * s, y + s); c.closePath();
+  c.fillStyle = fill; c.fill(); c.strokeStyle = stroke; c.lineWidth = lw; c.stroke();
+}
+function nearest(arr, t) { let lo = 0, hi = arr.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m; else hi = m; } return t - arr[lo] <= arr[hi] - t ? lo : hi; }
+
+// ---- per-frame overlay: time cursor, profiles, seam triangles, diagnostics
+function paintPanel(P, f) {
+  if (!P.stat) return;
+  const { r, G, D } = P, C = common(), c = P.cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(P.stat, 0, 0); c.setTransform(D, 0, 0, D, 0, 0);
+  const X = (R, x) => R.x + (x - C.xr[0]) / (C.xr[1] - C.xr[0]) * R.w, t = r.times[f];
+  for (const R of [G.A, G.B]) { const y = R.y + R.h - t / C.T * R.h; c.strokeStyle = ORANGE; c.lineWidth = 2; c.beginPath(); c.moveTo(R.x, y); c.lineTo(R.x + R.w, y); c.stroke(); }
+  const levY = z => G.C.y + G.C.h / 2 - z / (1.08 * C.B) * G.C.h / 2, gY = z => G.D.y + G.D.h - (z + 0.04) / 1.08 * G.D.h;
+  const halves = profilePoints(r, f);
+  for (const [R, fn] of [[G.C, (th, v, s) => levY((C.flux ? v * v : v) * s)], [G.D, (th, v, s) => gY(grayscale(physU(th, v) * s, C.scale))]]) {
+    c.save(); clip(c, R); c.strokeStyle = BLUE; c.lineWidth = 1.7; c.lineJoin = 'round';
+    halves.forEach((pts, h) => { c.beginPath(); pts.forEach(([th, v], k) => { const [x, s] = h && C.centred ? [th - TWO_PI, -1] : [th, 1]; const px = X(R, x), py = fn(th, v, s); k ? c.lineTo(px, py) : c.moveTo(px, py); }); c.stroke(); });
+    c.restore();
+  }
+  const sv = seamValues(r, f, C.centred), seamX = C.centred ? [0, 0] : [0, TWO_PI];
+  for (let j = 0; j < 2; j++) {
+    const fill = rgb(grayRGB(grayscale(sv.u[j], C.scale))), dir = j ? 1 : -1, off = C.centred ? dir * 6 : 0;
+    tri(c, X(G.C, seamX[j]) + off, levY((C.flux ? sv.flux : sv.v)[j]), 6, dir, fill, ORANGE, 1.5);
+    tri(c, X(G.D, seamX[j]) + off, gY(grayscale(sv.u[j], C.scale)), 6, dir, fill, ORANGE, 1.5);
+  }
+  const [a, b] = r.traces[f];
+  P.diag.innerHTML = '';
+  for (const line of [`${r.policies[f]} · frame mass ${r.mass[f].toFixed(6)}`, `a = ${num(a)} · b = ${num(b)} · b ≤ a: ${b <= a + 1e-12 ? 'yes' : 'NO'}`, `u limits: ${num(sv.u[0])}, ${num(sv.u[1])}`]) {
+    const d = document.createElement('div'); d.textContent = line; P.diag.appendChild(d);
+  }
+}
+function paint() {
+  const f = state.frame; $('scrub').value = f; $('tnow').textContent = `t = ${times[f].toFixed(4)}`;
+  for (const P of panels) paintPanel(P, f);
+}
+
+// ---- hover read-out
+function hover(P, e) {
+  const { r, G } = P; if (!G) return;
+  const C = common(), b = P.cv.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+  const R = ['A', 'B', 'C', 'D'].find(k => { const q = G[k]; return mx >= q.x && mx <= q.x + q.w && my >= q.y && my <= q.y + q.h; });
+  if (!R) { P.tip.style.display = 'none'; return; }
+  const q = G[R], x = C.xr[0] + (mx - q.x) / q.w * (C.xr[1] - C.xr[0]), th = x < 0 ? x + TWO_PI : x, s = C.centred && th >= PI ? -1 : 1;
+  let text;
+  if (R === 'A' || R === 'B') {
+    const t = C.T * (1 - (my - q.y) / q.h), f = nearest(r.times, t), Pn = r.config.pixels, i = Math.min(Pn - 1, Math.max(0, Math.floor(th / TWO_PI * Pn))), v = r.v[f * Pn + i];
+    const val = R === 'A' ? (C.flux ? v * v : v) * s : v / Math.sqrt(S.g(r.theta[i])) * s;
+    text = `x = ${x.toFixed(4)} · t = ${r.times[f].toFixed(4)}<br>value = ${num(val)}`;
+  } else {
+    const f = state.frame, p = r.profiles[f], y = S.Y(th); let v = 0;
+    for (let k = 0; k < p.vs.length; k++) if (y >= p.ys[2 * k] && y <= p.ys[2 * k + 1]) { v = p.vs[k]; break; }
+    const val = R === 'C' ? (C.flux ? v * v : v) * s : physU(th, v) * s;
+    text = `x = ${x.toFixed(5)}<br>value = ${num(val)}`;
+  }
+  P.tip.innerHTML = text; P.tip.style.display = 'block';
+  const top = P.cv.offsetTop + my + 14, left = Math.min(mx + 14, b.width - P.tip.offsetWidth - 6);
+  P.tip.style.top = top + 'px'; P.tip.style.left = Math.max(4, left) + 'px';
+}
+
+// ---- runs
+function recompute(frameTime) {
+  pause();
+  const v = view();
+  $('busy').textContent = 'Tracking fronts and seam interactions…';
+  setTimeout(() => {
+    try {
+      if (v.comparison) { results = ['absorbing', 'transparent'].map(n => compute(state.config, [[0, n]])); labels = ['Absorbing', 'Transparent']; }
+      else { results = [compute(state.config, state.schedule)]; labels = ['Switchable trajectory']; }
+      times = results[0].times;
+      state.frame = frameTime === undefined ? Math.min(state.frame, times.length - 1) : nearest(times, frameTime);
+      $('scrub').max = times.length - 1;
+      $('busy').textContent = ''; $('err').textContent = '';
+      updateText(); buildPanels();
+    } catch (error) {
+      $('busy').textContent = '';
+      $('err').textContent = `This run failed: ${error.message}. Reduce the resolution or final time and select Run / reset.`;
+    }
+  }, 20);
+}
+function updateText() {
+  const v = view();
+  $('ptitle').textContent = v.comparison ? 'Genuinely underdetermined entropic evolution' : 'Explore a seam-rule trajectory';
+  $('colnote').innerHTML = (v.flux ? '<b>Color:</b> signed flux g u². ' : '<b>Color:</b> signed level v. ')
+    + '<b>Grayscale:</b> the solution u, from black (−∞) through light gray (0) to white (+∞). Thin orange trajectories track the fronts; the thicker horizontal line marks the selected time.';
+  $('switcher').hidden = v.comparison; $('clear').hidden = v.comparison;
+  $('sched').innerHTML = v.comparison
+    ? '<p class="lead">Matched comparison</p><p>Identical initial data, numerical resolution, observation times, and colour scales. Each seam rule is held fixed for the full run.</p>'
+    : `<p class="lead">Seam schedule</p><p>${state.schedule.map(([t, p]) => `t = ${+t.toPrecision(6)}: ${p}`).join(' → ')}</p>`;
+  $('events').textContent = `Numerical front tracking of a polygonal approximation to v² · ${results.reduce((s, r) => s + r.events, 0)} interactions.`;
+}
+function readConfig() {
+  return { ...S.DEFAULTS, preset: $('preset').value, amplitude: +$('amp').value, box_start: +$('b0').value, box_end: +$('b1').value,
+           final_time: +$('tf').value, cells: +$('cells').value, dv: +$('dv').value, frames: +$('frames').value };
+}
+
+// ---- playback
+function pause() { state.playing = false; clearTimeout(state.timer); $('play').textContent = 'Play'; }
+function tick() {
+  if (!state.playing) return;
+  state.frame = Math.min(state.frame + 1, times.length - 1); paint();
+  if (state.frame === times.length - 1) pause(); else state.timer = setTimeout(tick, +$('speed').value);
+}
+$('play').onclick = () => {
+  if (state.playing) return pause();
+  if (state.frame === times.length - 1) { state.frame = 0; paint(); }
+  state.playing = true; $('play').textContent = 'Pause'; state.timer = setTimeout(tick, +$('speed').value);
+};
+$('rewind').onclick = () => { pause(); state.frame = 0; paint(); };
+$('scrub').oninput = () => { pause(); state.frame = +$('scrub').value; paint(); };
+
+// ---- controls
+$('preset').onchange = () => { $('boxf').hidden = $('preset').value === 'smooth'; };
+$('run').onclick = () => {
+  const c = readConfig();
+  try { S.validate(c); } catch (error) { $('err').textContent = error.message; return; }
+  state.config = c; state.schedule = [[0, $('pol0').value]]; state.frame = 0; recompute(0);
+};
+document.querySelectorAll('input[name=exp]').forEach(el => el.onchange = () => recompute());
+for (const el of [...document.querySelectorAll('input[name=chart]'), $('flux'), $('scale'), $('fronts')]) el.onchange = () => { updateText(); layoutAll(); };
+$('apply').onclick = () => {
+  const t = times[state.frame];
+  state.schedule = S.branchSchedule(state.schedule, t, $('newpol').value); recompute(t);
+};
+$('clear').onclick = () => { state.schedule = [state.schedule[0]]; state.frame = 0; recompute(0); };
+$('download').onclick = () => {
+  const blob = new Blob([JSON.stringify({ config: state.config, schedules: results.map(r => r.schedule) }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mobius-run.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+let rz = null, lastW = 0;
+new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(layoutAll, 60); }).observe($('panels'));
+recompute(0);
+}
+</script>
+</body>
+</html>
