@@ -1,29 +1,34 @@
 \documentclass[dvisvgm, tikz, border=4pt]{standalone}
-% lines at least 1pt, matching the SIMA manuscript
-\tikzset{every picture/.append style={line width=1pt},thin/.style={line width=1pt},thick/.style={line width=1.5pt}}
+% Characteristics for u_t+(x u^2)_x=0, u_0=-1_{[-1,1]}: blue = inside the box, gold = rarefaction fans,
+% grey = u=0. Colours follow the IISc deck (fblue, amber, slate, crimson).
+\definecolor{fblue}{HTML}{2456A6}\definecolor{amber}{HTML}{C47712}
+\definecolor{slate}{HTML}{65717D}\definecolor{crimson}{HTML}{BC303F}
 \begin{document}
-\begin{tikzpicture}[scale=3]
-  % axes
-  \draw[<->] (-2.1,0) -- (2.1,0) node[right] {$x$};
-  \draw[->] (0,0) -- (0,1.1) node[above] {$t$};
-  \foreach \x in {-2,-1,0,1,2}
-    \draw (\x,0.05) -- (\x,-0.05) node[below] {$\x$};
-
-  % the line t = 1
-  \draw[dashed] (-2,1) -- (2,1) node[right] {$t=1$};
+\begin{tikzpicture}[scale=3,line width=1pt]
+  % the box |x|<(1-t)^2, where u=-1/(1-t)
+  \fill[fblue!10] (-1,0) -- plot[domain=0:1,samples=60,variable=\t] ({-(1-\t)^2},\t)
+    -- plot[domain=1:0,samples=60,variable=\t] ({(1-\t)^2},\t) -- (1,0) -- cycle;
 
   % |x| > 1: u = 0, characteristics are vertical
   \foreach \a in {-2,-1.8,-1.6,-1.4,-1.2,-1,1,1.2,1.4,1.6,1.8,2}
-    \draw (\a,0) -- (\a,1);
-
-  % |x| < 1: u = -1, characteristics x = a(1-t)^2 focus at the origin
-  \foreach \a in {-1,-0.8,...,1}
-    \draw[thick] plot[domain=0:1, samples=100, variable=\t] ({\a*(1-\t)^2}, \t);
+    \draw[slate!60] (\a,0) -- (\a,1);
 
   % rarefaction fans from x = 1 and x = -1
   \foreach \c in {0.1,0.2,0.3,0.4,0.6,0.8} {
-    \draw[thin] plot[domain=0:1, samples=100, variable=\t] ({ (1-\c*\t)^2}, \t);
-    \draw[thin] plot[domain=0:1, samples=100, variable=\t] ({-(1-\c*\t)^2}, \t);
+    \draw[amber] plot[domain=0:1, samples=100, variable=\t] ({ (1-\c*\t)^2}, \t);
+    \draw[amber] plot[domain=0:1, samples=100, variable=\t] ({-(1-\c*\t)^2}, \t);
   }
+
+  % |x| < 1: u = -1, characteristics x = a(1-t)^2 focus at the origin
+  \foreach \a in {-1,-0.8,...,1}
+    \draw[fblue,line width=1.5pt] plot[domain=0:1, samples=100, variable=\t] ({\a*(1-\t)^2}, \t);
+
+  % axes, the line t = 1, and the blow-up point
+  \draw[slate,<->] (-2.1,0) -- (2.1,0) node[right] {$x$};
+  \draw[slate,->] (0,0) -- (0,1.1) node[above] {$t$};
+  \foreach \x in {-2,-1,0,1,2}
+    \draw[slate] (\x,0.05) -- (\x,-0.05) node[below] {$\x$};
+  \draw[crimson,dashed] (-2,1) -- (2,1) node[right] {$t=1$};
+  \fill[crimson] (0,1) circle (.5pt);
 \end{tikzpicture}
 \end{document}
